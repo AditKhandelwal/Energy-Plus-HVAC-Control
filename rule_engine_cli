@@ -1,0 +1,76 @@
+# A tiny interactive rule-based HVAC controller (F) for learning
+
+from dataclasses import dataclass
+
+@dataclass
+class ControlAction:
+    heating_sp_f: float
+    cooling_sp_f: float
+    fan_fraction: float
+    mode: str  # "HEATING", "COOLING", or "IDLE"
+
+UPPER_COMFORT_F = 76.0  # if temp is above this, push cooling
+LOWER_COMFORT_F = 69.0  # if temp is below this, push heating
+
+# points we control
+HOT_COOLING_SP_F = 75.0
+COLD_HEATING_SP_F = 70.0
+RELAXED_HEATING_SP_F = 66.0
+RELAXED_COOLING_SP_F = 79.0
+RELAXED_FAN = 0
+
+HOT_FAN = 1.00
+COLD_FAN = 1.00
+
+
+def decide_actions(temp_f: float) -> ControlAction:
+    """Pure rule-based policy: map zone temp (F) -> setpoints & fan fraction."""
+    if temp_f > UPPER_COMFORT_F:
+        # too hot -> tighten cooling, keep heat low, full fan
+        return ControlAction(
+            heating_sp_f=RELAXED_HEATING_SP_F,
+            cooling_sp_f=HOT_COOLING_SP_F,
+            fan_fraction=HOT_FAN,
+            mode="COOLING",
+        )
+    elif temp_f < LOWER_COMFORT_F:
+        # too cold -> tighten heating, keep cooling high, full fan
+        return ControlAction(
+            heating_sp_f=COLD_HEATING_SP_F,
+            cooling_sp_f=RELAXED_COOLING_SP_F,
+            fan_fraction=COLD_FAN,
+            mode="HEATING",
+        )
+    else:
+        # comfortable band -> widen deadband, low fan
+        return ControlAction(
+            heating_sp_f=RELAXED_HEATING_SP_F,
+            cooling_sp_f=RELAXED_COOLING_SP_F,
+            fan_fraction=RELAXED_FAN,
+            mode="IDLE",
+        )
+
+def main():
+    print("Simple HVAC Rule Engine (F). Type 'q' to quit.")
+    print(f"Rules: <{LOWER_COMFORT_F}->HEATING, >{UPPER_COMFORT_F}->COOLING, otherwise relaxed deadband.")
+    while True:
+        raw = input("\nEnter current room temperature in F (or 'q'): ").strip()
+        if raw.lower() in {"q", "quit", "exit"}:
+            print("bye!")
+            break
+        try:
+            temp_f = float(raw)
+        except ValueError:
+            print("Please enter a number (e.g., 72.5) or 'q' to quit.")
+            continue
+
+        action = decide_actions(temp_f)
+        print(
+            f"[{action.mode}] Tz={temp_f:.1f} °F ⇒ "
+            f"Heating SP={action.heating_sp_f:.1f} °F, "
+            f"Cooling SP={action.cooling_sp_f:.1f} °F, "
+            f"Fan Fraction={action.fan_fraction:.2f}"
+        )
+
+if __name__ == "__main__":
+    main()
